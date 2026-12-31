@@ -16,6 +16,7 @@ button,input{font:inherit;border-radius:10px;width:100%;min-width:0;padding:11px
 <script>
 'use strict';
 const el=s=>document.querySelector(s),out=el('output'),enc=new TextEncoder(),dec=new TextDecoder()
+if(window.top!==window.self){document.body.replaceChildren();throw Error('请单独打开页面')}
 let busy=false
 const prefix='quiet-portal-v1'
 const decode=s=>Uint8Array.from(atob(s.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0))

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; frame-src 'self' about:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>私人页面</title><style>
+*{box-sizing:border-box}body{background:#f3f6fb;color:#182945;font:16px/1.6 system-ui,"Microsoft YaHei",sans-serif;min-height:100dvh;display:grid;place-items:center;margin:0}main{width:min(402px,92vw);padding:36px 30px;border-radius:22px;text-align:center;border:1px solid #dce4f0;background:#fff;box-shadow:0 12px 65px #1635680b}
+svg{border-radius:17px;background:#2362e6;padding:12px;width:51px;height:51px;color:white;display:block;margin:auto}
+h1{font-size:1.48rem;margin:18px 0 4px}p,output{font-size:.92rem;color:#5a6982;margin:4px auto 21px}
+button,input{font:inherit;border-radius:10px;width:100%;min-width:0;padding:11px 13px;color:inherit;background:transparent;border:1px solid #b7c4d6}button{cursor:pointer;font-weight:600}button:disabled{opacity:.65}#choose{background:#2461df;color:white;border:0}button:hover{filter:brightness(.9)}button:focus-visible,input:focus-visible{outline:3px solid #7dacf8;outline-offset:2px}form{display:flex;gap:8px;margin-top:14px}form button{width:auto;flex:none}output{display:block;margin:16px auto 0;min-height:24px}iframe{display:block;border:0;position:fixed;inset:0;width:100%;height:100%;background:#f3f6fb}
+@media(prefers-color-scheme:dark){body,iframe{background:#10151e;color:#e4edff}main{background:#192231;border-color:#303c52}p,output{color:#b7c8e3}input,button{border-color:#425472}}
+</style></head>
+<body><main><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 14v3"/></svg>
+<h1>私人页面</h1><p>使用密钥文件或粘贴密钥解锁</p>
+<button id="choose">选择密钥文件</button><input hidden id="file" type="file" accept=".txt,.key">
+<form autocomplete="off"><input id="key" type="password" autocomplete="off" placeholder="粘贴密钥" aria-label="密钥" maxlength="100"><button>解锁</button></form><output aria-live="polite">仅在此浏览器内解密</output></main>
+<script>
+'use strict';
+const el=s=>document.querySelector(s),out=el('output'),enc=new TextEncoder(),dec=new TextDecoder()
+let busy=false
+const prefix='quiet-portal-v1'
+const decode=s=>Uint8Array.from(atob(s.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0))
+const b64=b=>{let s='';for(let i=0;i<b.length;i+=16384)s+=String.fromCharCode(...b.subarray(i,i+16384));return btoa(s)}
+async function decrypt(key,bytes,purpose){return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12),additionalData:enc.encode(prefix+purpose)},key,bytes.slice(12)))}
+async function enter(s){
+ if(busy)return
+ busy=true;el('#key').value='';out.textContent='正在解锁…'
+ let msg='密钥不匹配，请重新选择。'
+ try{
+  if(!/^[a-zA-Z0-9_-]{43}$/.test(s))throw Error()
+  const key=await crypto.subtle.importKey('raw',decode(s),'AES-GCM',false,['encrypt','decrypt'])
+  s=''
+  msg='页面文件加载失败，请刷新重试。'
+  const response=await fetch('./payload.bin',{cache:'no-cache',credentials:'omit'})
+  if(!response.ok)throw Error()
+  const bytes=new Uint8Array(await response.arrayBuffer())
+  msg='密钥不匹配或文件不完整。'
+  const gz=await decrypt(key,bytes,'-content')
+  msg='请用新版浏览器打开。'
+  let html=await new Response(new Blob([gz]).stream().pipeThrough(new DecompressionStream('gzip'))).text()
+  let state={},broken=false
+  try{const stored=localStorage.getItem(prefix);if(stored)state=JSON.parse(dec.decode(await decrypt(key,decode(stored),'-state')))}catch{broken=true}
+  if(broken&&!confirm('本机旧进度无法读取。是否先以临时模式打开？本次不会覆盖旧进度。')){out.textContent='已取消';return}
+  const frame=document.createElement('iframe')
+  frame.title='私人页面';frame.setAttribute('sandbox','allow-scripts allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals')
+  let chain=Promise.resolve()
+  window.addEventListener('message',e=>{
+   if(e.source!==frame.contentWindow||!e.data)return
+   if(e.data.cmd==='lock'){chain.finally(()=>location.reload());return}
+   if(e.data.cmd!=='persist')return
+   const value=e.data.value
+   chain=chain.then(async()=>{
+    if(broken)throw Error()
+    const iv=crypto.getRandomValues(new Uint8Array(12))
+    const payload=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:enc.encode(prefix+'-state')},key,enc.encode(JSON.stringify(value))))
+    const buf=new Uint8Array(12+payload.length);buf.set(iv);buf.set(payload,12)
+    localStorage.setItem(prefix,b64(buf))
+   }).catch(()=>frame.contentWindow.postMessage('save-error','*'))
+  })
+  frame.srcdoc=html.replace('/*STATE_SLOT*/',()=> 'window.__safeState='+JSON.stringify(state).replaceAll('<','\\u003c')+';')
+  document.body.replaceChildren(frame);html=''
+  window.addEventListener('pagehide',()=>{frame.remove()})
+  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
+ }catch{out.textContent=msg}finally{busy=false}
+}
+el('form').onsubmit=e=>{e.preventDefault();enter(el('#key').value.trim())}
+el('#choose').onclick=()=>el('#file').click()
+el('#file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(f.size>256){out.textContent='请使用正确的密钥文件。';return}try{enter((await f.text()).trim())}catch{out.textContent='无法读取文件。'}}
+</script></body></html>

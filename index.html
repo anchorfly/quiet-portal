@@ -328,25 +328,6 @@ const topics=['全部','站内原文','沟通表达','人情与社会','工作�
 const palette=['#245493','#207366','#864646','#49567b','#994d31','#28667c','#784366','#2b568c','#456743','#805638','#4b467d','#1b656e']
 const label=k=>({han:'55 篇',hou:'6 节',jian:'294 卷',zeng:'169 封',prince:'中英双版'})[k]||(chapters[k]?chapters[k].length+' 章':'')
 const splits={prince:[['中文版 · 潘汉典译',0,30],['英文版 · W. K. Marriott',30,57]]}
-const credits={
- han:'据<a href="https://zh.wikisource.org/wiki/韓非子" target="_blank" rel="noopener">维基文库</a>条目及分篇整理，繁简自动转换，省略校注和页面元素。底本及编辑历史见原页面，整理文字沿用 <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.zh-hans" target="_blank" rel="noopener">CC BY-SA 4.0</a>。',
- hou:'据<a href="https://zh.wikisource.org/wiki/厚黑學" target="_blank" rel="noopener">维基文库</a>条目及分篇整理，繁简自动转换，省略校注和页面元素。底本及编辑历史见原页面，整理文字沿用 <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.zh-hans" target="_blank" rel="noopener">CC BY-SA 4.0</a>。',
- jian:'司马光等撰，取自<a href="https://github.com/hanzhaodeng/chinese-ancient-text/blob/master/资治通鉴.json" target="_blank" rel="noopener">古籍原文</a>的文言正文，共 294 卷。排版和标点随所据电子本，未逐字校勘。',
- friend:'陶曚译，天津人民出版社 2014 年版，据公开电子版整理。',
- nvc:'阮胤华译，华夏出版社版，据公开电子版整理。',
- talk:'原书第 2 版，毕崇毅译，机械工业出版社版，据公开电子版整理。',
- relations:'北京大学出版社 2011 年版影印本 OCR 文字，未逐字校勘，个别字句可能有误。',
- face:'北京大学出版社 2010 年版，据公开电子版整理。',
- rural:'北京时代华文书局 2018 年版，据公开电子版整理。',
- influence:'闾佳译，北京联合出版公司 2016 年版，据公开电子版整理。',
- pyramid:'南海出版公司版，据公开电子版转简体整理。',
- manager:'机械工业出版社版，据公开电子版整理。',
- writing:'中信出版集团 2020 年版，据公开电子版整理。',
- power:'杰弗瑞·菲佛著，中国人民大学出版社 2012 年版，据公开电子版整理。',
- inside:'兰小欢著，上海人民出版社 2021 年版，据公开电子版整理。',
- prince:'中文版：潘汉典译，商务印书馆汉译世界学术名著丛书；英文版：W. K. Marriott 译，选自 <a target="_blank" rel="noopener" href="https://www.gutenberg.org/ebooks/1232">Project Gutenberg 第 1232 号</a>。',
- zeng:'江西人民出版社 2019 年版（原文与译文），据公开电子版整理。',
-}
 function star(x,t){
  const has=fav.includes(x),lab=(has?'取消收藏':'收藏')+' · '+t
  return '<button class="save '+(has?'on':'')+'" data-save="'+x+'" aria-label="'+lab+'" aria-pressed="'+has+'" title="'+lab+'">'+ic('star')+'</button>'
@@ -703,8 +684,7 @@ function readerMark(){
 function showPage(i,scroll=0){
  const b=active,list=pageList(b)
  idx=i;sel.value=String(i)
- let credit=localText[b.k]?'正在阅读你选取的本地文本。仅本次页面有效，不会上传。':(credits[b.k]||'')
- pages.innerHTML=(i===0?'<small>'+b.by+' · '+(b.guide?'原创精读':'原创导读')+'</small><h3>'+b.focus+'</h3><p>'+b.note+'</p><h4>读后练习</h4><p>'+b.exercise+'</p>':'<h3>'+safe(list[i-1][0])+'</h3><div class="text" lang="'+(b.k==='prince'?'en':'zh-CN')+'">'+safe(list[i-1][1])+'</div>')+'<div class="credit">'+credit+'</div>'
+ pages.innerHTML=(i===0?'<small>'+b.by+' · '+(b.guide?'原创精读':'原创导读')+'</small><h3>'+b.focus+'</h3><p>'+b.note+'</p><h4>读后练习</h4><p>'+b.exercise+'</p>':'<h3>'+safe(list[i-1][0])+'</h3><div class="text" lang="'+(b.k==='prince'?'en':'zh-CN')+'">'+safe(list[i-1][1])+'</div>')
  const body=pages.querySelector('.text')
  if(body){
   const parts=body.textContent.split(/\r?\n/).filter(line=>line.trim())
